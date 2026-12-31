@@ -94,6 +94,27 @@ def test_writes_one_tsv_row_per_duplicate_group(finder, tmp_path):
     ]
 
 
+def test_failed_replace_preserves_previous_tsv_and_removes_temporary_file(finder, tmp_path, monkeypatch):
+    report = tmp_path / "duplicate_files.tsv"
+    previous = b"Hash\tSize\tPaths\r\n"
+    report.write_bytes(previous)
+
+    def fail_replace(source, destination):
+        raise OSError("synthetic replacement failure")
+
+    monkeypatch.setattr(finder.os, "replace", fail_replace)
+    with pytest.raises(OSError, match="synthetic replacement failure"):
+        finder.save_duplicate_files("duplicate_files.tsv")
+
+    assert report.read_bytes() == previous
+    assert list(tmp_path.glob(".duplicates-*.tmp")) == []
+
+
+def test_get_all_files_rejects_non_root_folder(finder):
+    with pytest.raises(ValueError, match="account root"):
+        finder.get_all_files("/photos")
+
+
 def test_only_lists_and_never_deletes(finder):
     assert finder.dbx.calls == [
         ("files_list_folder", "", True),
@@ -105,18 +126,17 @@ def test_only_lists_and_never_deletes(finder):
 def test_retry_waits_only_between_attempts(finder, monkeypatch, capsys, retries):
     sleeps = []
     monkeypatch.setattr(finder.time, "sleep", sleeps.append)
-    calls = 0
+    errors = []
 
     def fail():
-        nonlocal calls
-        calls += 1
-        raise OSError("boom")
+        errors.append(OSError("boom"))
+        raise errors[-1]
 
     with pytest.raises(RuntimeError, match=f"exhausted {retries} attempts") as error:
         finder.retry_with_backoff(fail, retries=retries)
 
-    assert calls == retries
-    assert isinstance(error.value.__cause__, OSError)
+    assert len(errors) == retries
+    assert error.value.__cause__ is errors[-1]
     assert len(sleeps) == retries - 1
     notices = [line for line in capsys.readouterr().out.splitlines() if "retrying" in line]
     assert len(notices) == retries - 1
