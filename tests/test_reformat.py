@@ -18,6 +18,36 @@ IMAGE_SIZE = 2048
 REPORT_SIZE = 512
 
 
+def test_both_formats_preserve_sorted_blocks_and_exact_csv_bytes(tmp_path):
+    tsv = tmp_path / "input.tsv"
+    tsv.write_text(
+        "hash\tsize\tpaths\n"
+        f'h\t{GIB}\t/z/é§.txt\t/a/"q"\tfile\n'
+        f"s\t{GIB}\t/---\n",
+        encoding="utf-8",
+    )
+    rclone = tmp_path / "input.txt"
+    rclone.write_text('h  /z/é§.txt\nh  /a/"q"\nh  file\ns  /---\n', encoding="utf-8")
+    detail, summary, other = (tmp_path / name for name in ("detail", "summary", "other"))
+
+    reformat.process_duplicate_files(tsv, detail, summary)
+    reformat_rclone.process_duplicate_files(rclone, other)
+
+    header = (
+        "path to folder§amount of duplicate files in folder§duplicate file count including all duplicate copies"
+        "§folder size of duplicate files§folder size including all duplicate copies\r\n"
+    )
+    root = '/§2§4§2.0 GB§4.0 GB\r\n'
+    a = '/a§1§3§1.0 GB§3.0 GB\r\n'
+    z = '/z§1§3§1.0 GB§3.0 GB\r\n'
+    root_rows = '---§\r\nfile§"/a/""q"""§"/z/é§.txt"\r\n---\r\n'
+    a_rows = '"""q"""§"/z/é§.txt"§file\r\n---\r\n'
+    z_rows = '"é§.txt"§"/a/""q"""§file\r\n---\r\n'
+    assert summary.read_bytes() == (header + root + a + z).encode()
+    assert detail.read_bytes() == (header + root + root_rows + a + a_rows + z + z_rows).encode()
+    assert other.read_bytes() == ("/\r\n" + root_rows + "/a\r\n" + a_rows + "/z\r\n" + z_rows).encode()
+
+
 def folder_line(folder, file_size, copies):
     # Every folder in the example holds one duplicated file, so its line counts that file once.
     return f"{folder}§1§{copies}§{file_size / GIB} GB§{copies * file_size / GIB} GB"
