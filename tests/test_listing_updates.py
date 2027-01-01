@@ -92,7 +92,7 @@ def test_ordered_listing_updates_produce_same_checkpoint_and_tsv(finder, tmp_pat
     assert state["count"] == finder.count["file"] == 6
     assert state["complete"] is True
     assert state["cursor"] is None
-    with Path("duplicate_files.tsv").open(newline="") as stream:
+    with Path("duplicate_files.tsv").open(newline="", encoding="utf-8") as stream:
         assert list(csv.reader(stream, delimiter="\t")) == [
             ["Hash", "Size", "Paths"],
             [HASH_C, "512", *EXPECTED[HASH_C]],

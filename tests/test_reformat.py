@@ -112,7 +112,7 @@ def test_reformat_groups_duplicates_by_folder(tmp_path):
     documents = folder_line("/documents", REPORT_SIZE, copies=2)
     photos = folder_line("/photos", IMAGE_SIZE, copies=3)
     photos_2024 = folder_line("/photos/2024", IMAGE_SIZE, copies=3)
-    assert output.read_text().splitlines() == [
+    assert output.read_text(encoding="utf-8").splitlines() == [
         header,
         archive,
         "report.pdf§/documents/report.pdf",
@@ -130,7 +130,7 @@ def test_reformat_groups_duplicates_by_folder(tmp_path):
         "img_0001.jpg§/backup/img_0001.jpg§/photos/img_0001.jpg",
         "---",
     ]
-    assert summary.read_text().splitlines() == [header, archive, backup, documents, photos, photos_2024]
+    assert summary.read_text(encoding="utf-8").splitlines() == [header, archive, backup, documents, photos, photos_2024]
 
 
 def test_reformat_rclone_groups_duplicates_by_folder(tmp_path):
@@ -138,7 +138,7 @@ def test_reformat_rclone_groups_duplicates_by_folder(tmp_path):
 
     reformat_rclone.process_duplicate_files(str(EXAMPLES / "rclone-duplicates.txt"), str(output))
 
-    assert output.read_text().splitlines() == [
+    assert output.read_text(encoding="utf-8").splitlines() == [
         "/",
         "notes.txt§documents/notes.txt",
         "---",
@@ -227,10 +227,10 @@ def test_rclone_skips_blank_lines_between_groups_and_at_the_end(tmp_path):
 
 def test_rclone_singleton_separator_name_is_not_a_block_terminator(tmp_path):
     source = tmp_path / "rclone.txt"
-    source.write_text("hash  folder/---\n")
+    source.write_text("hash  folder/---\n", encoding="utf-8")
     output = tmp_path / "formatted.txt"
     reformat_rclone.process_duplicate_files(source, output)
-    with output.open(newline="") as stream:
+    with output.open(newline="", encoding="utf-8") as stream:
         assert list(csv.reader(stream, delimiter="§")) == [["folder"], ["---", ""], ["---"]]
 
 
@@ -239,27 +239,28 @@ def test_summary_counts_each_copy_once_across_same_folder_content(tmp_path):
     source.write_text(
         "Hash\tSize\tPaths\n"
         "a\t12\t/a/first\t/a/second\t/b/third\n"
-        "b\t7\t/a/different\t/b/copy\n"
+        "b\t7\t/a/different\t/b/copy\n",
+        encoding="utf-8",
     )
     output, summary = tmp_path / "full", tmp_path / "summary"
     reformat.process_duplicate_files(source, output, summary)
-    with summary.open(newline="") as stream:
+    with summary.open(newline="", encoding="utf-8") as stream:
         rows = list(csv.reader(stream, delimiter="§"))
     assert rows[1:] == [
         ["/a", "3", "5", f"{31 / GIB} GB", f"{50 / GIB} GB"],
         ["/b", "2", "5", f"{19 / GIB} GB", f"{50 / GIB} GB"],
     ]
-    with output.open(newline="") as stream:
+    with output.open(newline="", encoding="utf-8") as stream:
         detailed = list(csv.reader(stream, delimiter="§"))
     assert rows[1] in detailed and rows[2] in detailed
 
 
 def test_summary_same_folder_pair_does_not_multiply_copies(tmp_path):
     source = tmp_path / "input.tsv"
-    source.write_text("Hash\tSize\tPaths\nh\t12\t/a/one\t/a/two\n")
+    source.write_text("Hash\tSize\tPaths\nh\t12\t/a/one\t/a/two\n", encoding="utf-8")
     output, summary = tmp_path / "full", tmp_path / "summary"
     reformat.process_duplicate_files(source, output, summary)
-    with summary.open(newline="") as stream:
+    with summary.open(newline="", encoding="utf-8") as stream:
         assert list(csv.reader(stream, delimiter="§"))[1] == [
             "/a", "2", "2", f"{24 / GIB} GB", f"{24 / GIB} GB"
         ]
@@ -267,17 +268,17 @@ def test_summary_same_folder_pair_does_not_multiply_copies(tmp_path):
 
 def test_absolute_root_paths_have_root_folder_labels(tmp_path):
     source, output, summary = [tmp_path / name for name in ("input", "full", "summary")]
-    source.write_text("Hash\tSize\tPaths\nh\t12\t/root§name.txt\t/dir/copy.txt\n")
+    source.write_text("Hash\tSize\tPaths\nh\t12\t/root§name.txt\t/dir/copy.txt\n", encoding="utf-8")
     reformat.process_duplicate_files(source, output, summary)
-    with summary.open(newline="") as stream:
+    with summary.open(newline="", encoding="utf-8") as stream:
         rows = list(csv.reader(stream, delimiter="§"))
     assert [row[0] for row in rows[1:]] == ["/", "/dir"]
-    with output.open(newline="") as stream:
+    with output.open(newline="", encoding="utf-8") as stream:
         rows = list(csv.reader(stream, delimiter="§"))
     assert rows[2] == ["root§name.txt", "/dir/copy.txt"]
-    source.write_text("h  /root§name.txt\nh  /dir/copy.txt\n")
+    source.write_text("h  /root§name.txt\nh  /dir/copy.txt\n", encoding="utf-8")
     reformat_rclone.process_duplicate_files(source, output)
-    with output.open(newline="") as stream:
+    with output.open(newline="", encoding="utf-8") as stream:
         rows = list(csv.reader(stream, delimiter="§"))
     assert rows == [
         ["/"], ["root§name.txt", "/dir/copy.txt"], ["---"],
@@ -287,9 +288,9 @@ def test_absolute_root_paths_have_root_folder_labels(tmp_path):
 
 def test_relative_root_paths_keep_filename(tmp_path):
     source, output, summary = [tmp_path / name for name in ("input", "full", "summary")]
-    source.write_text("Hash\tSize\tPaths\nh\t12\troot.txt\tdir/copy.txt\n")
+    source.write_text("Hash\tSize\tPaths\nh\t12\troot.txt\tdir/copy.txt\n", encoding="utf-8")
     reformat.process_duplicate_files(source, output, summary)
-    with output.open(newline="") as stream:
+    with output.open(newline="", encoding="utf-8") as stream:
         rows = list(csv.reader(stream, delimiter="§"))
     assert rows[1][0] == "/"
     assert rows[2] == ["root.txt", "dir/copy.txt"]

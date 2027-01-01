@@ -84,7 +84,7 @@ def test_groups_files_by_content_hash_and_keeps_only_duplicates(finder):
 
 
 def test_writes_one_tsv_row_per_duplicate_group(finder, tmp_path):
-    with (tmp_path / "duplicate_files.tsv").open(newline="") as handle:
+    with (tmp_path / "duplicate_files.tsv").open(newline="", encoding="utf-8") as handle:
         rows = list(csv.reader(handle, delimiter="\t"))
 
     assert rows == [
@@ -222,7 +222,7 @@ def load_finder(monkeypatch):
 
 
 def assert_header_only_tsv(path):
-    with path.open(newline="") as handle:
+    with path.open(newline="", encoding="utf-8") as handle:
         assert list(csv.reader(handle, delimiter="\t")) == [["Hash", "Size", "Paths"]]
 
 
