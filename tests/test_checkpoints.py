@@ -254,7 +254,7 @@ def test_legacy_completed_checkpoint_restores_count_without_listing(finder, monk
 def test_invalid_absolute_path_is_rejected_before_resume(finder, path):
     state = partial_state()
     state["paths"][HASH_A][0] = path
-    checkpoints.CHECKPOINT.write_text(json.dumps(state))
+    checkpoints.CHECKPOINT.write_text(json.dumps(state), encoding="utf-8")
     before = checkpoints.CHECKPOINT.read_bytes()
     with pytest.raises(SystemExit) as error:
         finder.main(["--resume"])

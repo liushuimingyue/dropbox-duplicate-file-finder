@@ -37,4 +37,4 @@ def test_explicit_cli_still_runs_finder(tmp_path, monkeypatch):
     monkeypatch.setattr(dotenv, "load_dotenv", lambda: False)
     monkeypatch.setattr("sys.argv", ["find_duplicates.py"])
     runpy.run_path(str(ROOT / "find_duplicates.py"), run_name="__main__")
-    assert (tmp_path / "duplicate_files.tsv").read_text().count("\n") == 3
+    assert (tmp_path / "duplicate_files.tsv").read_text(encoding="utf-8").count("\n") == 3
